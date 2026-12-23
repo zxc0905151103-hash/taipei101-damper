@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>台北101地震與阻尼動態模擬</title>
+<style>
+:root{--bg:#0b1220;--p:#121e31;--p2:#17263d;--line:#2b3b54;--t:#edf4ff;--m:#9fb0c8;--c:#52d6e8;--g:#f3c969;--a:#79d6a3}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#172c46,#0b1220 50%);color:var(--t);font:15px/1.55 system-ui,sans-serif}header{padding:24px max(20px,calc((100% - 1250px)/2));border-bottom:1px solid var(--line)}h1{font-size:clamp(23px,4vw,34px);margin:0}header p,.small{color:var(--m)}.hidden{display:none!important}.phase{display:inline-block;padding:4px 9px;border-radius:7px;background:#173b4a;color:#8ee8f2;font-size:12px;margin-left:8px}main{max-width:1250px;margin:auto;padding:18px;display:grid;gap:15px;grid-template-columns:330px 1fr}.panel{background:linear-gradient(150deg,var(--p),#101a2a);border:1px solid var(--line);border-radius:14px;padding:16px}h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:14px 0 7px;color:#cfe0f5}.field{margin:11px 0}.field label{display:flex;justify-content:space-between;font-size:13px}.field output{color:var(--c);font-weight:700}input[type=range]{width:100%;accent-color:var(--c)}select,button{font:inherit;color:var(--t);background:var(--p2);border:1px solid var(--line);border-radius:8px;padding:9px}select{width:100%}button{cursor:pointer}button:hover{border-color:var(--c)}.seg,.actions,.row{display:flex;gap:7px}.seg button,.actions button,.row>*{flex:1}.seg button.active,button.primary{background:#14566a;border-color:var(--c)}.note{padding:10px;background:#17263d;border-left:3px solid var(--g);border-radius:6px;color:#c7d4e6;font-size:12px;margin-top:12px}.stage{display:grid;grid-template-columns:1fr 1fr;gap:12px}canvas{width:100%;height:275px;display:block;background:linear-gradient(#0c1728,#101f32);border:1px solid var(--line);border-radius:9px}.chart{height:200px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.metric{background:var(--p2);border:1px solid var(--line);padding:9px;border-radius:9px}.metric span{display:block;color:var(--m);font-size:11px}.metric strong{font-size:18px;font-variant-numeric:tabular-nums}.legend{font-size:12px;color:var(--m);margin:5px 0}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 10px}.full{grid-column:1/-1}
+/* 手機版：單欄、較大的觸控區、依原始比例縮放圖表 */
+main{grid-template-columns:minmax(0,330px) minmax(0,1fr)}
+.panel{min-width:0}
+.stage>div{min-width:0}
+canvas{max-width:100%;height:auto;aspect-ratio:640/570}
+.chart{height:auto;aspect-ratio:1200/420}
+@media(max-width:850px){
+  header{padding:18px 16px}
+  header p{font-size:13px;margin:6px 0 0}
+  main{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}
+  .panel{padding:13px;border-radius:12px}
+  h1{font-size:24px;line-height:1.25}
+  h2{font-size:17px}
+  .stage{grid-template-columns:minmax(0,1fr);gap:10px}
+  .stage>div{width:100%;min-width:0}
+  canvas{width:100%;height:auto;aspect-ratio:640/570}
+  .chart{width:100%;height:auto;aspect-ratio:1200/420}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .metric{min-width:0;padding:8px}
+  .metric strong{font-size:16px;overflow-wrap:anywhere}
+  .metric span{font-size:11px}
+  .field{margin:14px 0}
+  .field label{font-size:14px;gap:8px;align-items:center}
+  .field output{white-space:nowrap}
+  input[type=range]{width:100%;height:34px;touch-action:pan-y}
+  select,button{min-height:44px;font-size:15px}
+  select{padding:10px 12px}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .actions #start{grid-column:1/-1}
+  .actions button{width:100%;min-height:46px}
+  .small{font-size:13px;line-height:1.55}
+  .note{font-size:12px;line-height:1.6}
+  .legend{font-size:11px;line-height:1.7}
+  .full{grid-column:auto}
+}
+@media(max-width:380px){
+  main{padding:8px}
+  .panel{padding:11px}
+  .metrics{grid-template-columns:1fr 1fr}
+  .metric strong{font-size:14px}
+  .actions{grid-template-columns:1fr}
+  .actions #start{grid-column:auto}
+}
+</style></head><body>
+<header><h1>台北 101｜地震與阻尼動態模擬</h1><p>單方向地震輸入・地震停止後自由衰減・拉普拉斯域理論模型</p></header>
+<main>
+<section class="panel"><h2>地震與系統參數</h2>
+<div class="field"><label>地震方向</label><select id="direction"><option value="x">左右震動</option><option value="y">上下震動</option></select></div>
+<div class="field"><label>地震波型式</label><select id="wave"><option value="sine">正弦波</option><option value="quake">模擬地震波（不規則）</option></select></div>
+<div class="field" id="axField"><label>左右震幅 <output id="axOut">0.30 g</output></label><input id="ax" type="range" min="0" max="1" step=".01" value=".30"></div>
+<div class="field" id="ayField"><label>上下震幅 <output id="ayOut">0.15 g</output></label><input id="ay" type="range" min="0" max="1" step=".01" value=".15"></div>
+<div class="field"><label>主要頻率 <output id="freqOut">0.80 Hz</output></label><input id="freq" type="range" min=".1" max="3" step=".05" value=".8"></div>
+<div class="field"><label>地震持續時間 <output id="durationOut">20 s</output></label><input id="duration" type="range" min="5" max="40" step="1" value="20"></div>
+<div class="field"><label>阻尼比 ζ <output id="zetaOut">0.04</output></label><input id="zeta" type="range" min="0" max="2.5" step=".01" value=".04"><p class="small">目前阻尼狀態：<strong id="zetaState">欠阻尼</strong></p><p class="small">影響建築物本身振動衰減速度。數值小：震後振盪較久；接近 1：通常較快回到平衡；大於 1：不持續振盪，但可能較慢回復。</p></div>
+<div class="field"><label>阻尼球質量比 <output id="muOut">1.0%</output></label><input id="mu" type="range" min=".002" max=".05" step=".001" value=".01"><p class="small">阻尼球質量 ÷ 建築物等效質量。質量比提高，阻尼球與建築物交換動量的能力通常增加，但設備重量與支承負擔也會增加；實際效果仍受調諧影響。</p></div>
+<div class="field"><label>阻尼球調諧頻率比 <output id="tuneOut">1.00</output></label><input id="tune" type="range" min=".75" max="1.25" step=".01" value="1"><p class="small">阻尼球自然頻率 ÷ 建築物目標頻率。接近 1 代表對準目標頻率；偏離越多，通常越難有效吸收該模態的振動。</p></div>
+<div class="actions"><button class="primary" id="start">▶ 開始模擬</button><button id="pause">暫停</button><button id="reset">重置</button></div>
+<div class="note">地震輸入在設定時間結束後歸零。系統會持續觀察震後自由衰減，當目前模擬方向的位移小於 0.003 m、速度小於 0.003 m/s，且連續維持 2 秒，就判定停止；記錄震後停止所需時間，顯示 5 秒後自動重置。最多觀察 120 秒，若仍未達門檻，會標示「尚未停止（達觀察上限）」。模擬地震波為合成訊號，非實際測站紀錄。</div></section>
+<section class="panel"><h2>結構動態視覺化</h2><div class="stage"><div><h3>左右方向｜鋼纜懸吊式 TMD</h3><canvas id="building" width="640" height="570"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>建築物 <i class="dot" style="background:#f3c969"></i>阻尼球 <i class="dot" style="background:#f18b9c"></i>地面</div></div><div><h3>上下方向｜垂直等效模型</h3><canvas id="vertical" width="640" height="570"></canvas><div class="legend"><i class="dot" style="background:#79d6a3"></i>垂直響應 <i class="dot" style="background:#f18b9c"></i>地面</div></div></div>
+<div class="metrics"><div class="metric"><span>經過時間／總時間</span><strong id="timeM">0.00 / 40.00 s</strong></div><div class="metric"><span>目前階段</span><strong id="phaseM">待機</strong></div><div class="metric"><span>震後已觀察時間</span><strong id="afterElapsed">0.00 s</strong></div><div class="metric"><span>震後停止所需時間</span><strong id="settleM">等待判定</strong></div><div class="metric" id="maxDispMetric"><span id="maxDispLabel">水平最大位移</span><strong id="maxDisp">0.000 m</strong></div><div class="metric"><span>TMD 相對位移</span><strong id="rel">0.000 m</strong></div></div>
+<div class="note">此為教學用等效模型與非比例示意圖。實際台北 101 阻尼球由多條鋼纜懸吊，上方固定於結構，下方配置油壓黏滯阻尼器；實際尺寸與配置不依本圖比例。</div></section>
+<section class="panel full"><h2>即時位移響應曲線</h2><canvas id="plot" class="chart" width="1200" height="420"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>水平建築位移 <i class="dot" style="background:#79d6a3"></i>垂直建築位移 <i class="dot" style="background:#f3c969"></i>TMD 位移</div></section>
+<section class="panel full"><h2>三種阻尼狀態｜同一地震輸入比較</h2><p class="small">三條曲線使用相同地震波；地震輸入結束後，系統進入自由衰減階段。可比較震後振幅與趨於平衡的速度。</p><canvas id="compare" class="chart" width="1200" height="420"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>欠阻尼 ζ=0.04 <i class="dot" style="background:#f3c969"></i>臨界阻尼 ζ=1.00 <i class="dot" style="background:#f18b9c"></i>過阻尼 ζ=2.20</div></section>
+<section class="panel full"><h2>模型說明｜拉普拉斯變換</h2><p class="small">水平向採建築物主質量與調諧質量阻尼器（TMD）組成的二自由度模型；垂直向採等效單自由度模型。位移皆相對地面。</p><p class="small">水平動畫中，建築物相對地面左右位移；阻尼球則以鋼纜懸吊於上方支承，球體相對建築物沿弧線擺動；鋼纜長度保持固定且全程張緊，不會在畫面邊緣被截停。球體因慣性相對建築物運動，常呈反向相位，以降低主結構振幅。圖中鋼纜數量、長度及擺角均為示意，非實際比例。</p>
+<p><b>水平二自由度：</b></p><p class="small">m₁ẍ₁ + c₁ẋ₁ + k₁x₁ + c₂(ẋ₁−ẋ₂) + k₂(x₁−x₂) = −m₁aᵍₓ(t)</p><p class="small">m₂ẍ₂ + c₂(ẋ₂−ẋ₁) + k₂(x₂−x₁) = −m₂aᵍₓ(t)</p>
+<p><b>垂直單自由度：</b></p><p class="small">mᵥÿ + cᵥẏ + kᵥy = −mᵥaᵍᵧ(t)</p><p><b>拉普拉斯域（零初始條件）：</b></p><p class="small">(ms² + cs + k)X(s) = −mAᵍ(s)</p><p class="small">阻尼比 ζ = c / (2√mk)。欠阻尼：0 &lt; ζ &lt; 1；臨界阻尼：ζ = 1；過阻尼：ζ &gt; 1。</p><h3>三個重要參數會影響什麼？</h3><p class="small"><b>阻尼比 ζ：</b>控制建築物振動能量消散的程度。ζ 越小，震後振盪通常越久；ζ 接近 1 時可快速回到平衡附近且不產生持續振盪；ζ 大於 1 時不振盪，但回復可能較慢。</p><p class="small"><b>阻尼球質量比 μ = m₂/m₁：</b>代表阻尼球質量相對於建築物等效質量的比例。質量比增加，TMD 與主結構交換動量的能力通常提高，但也會增加設備重量及支承需求；效果仍取決於調諧與阻尼設計。</p><p class="small"><b>阻尼球調諧頻率比 f₂/f₁：</b>代表阻尼球系統自然頻率與建築物目標模態頻率的比值。比值接近 1 表示調諧至目標頻率；偏離時，TMD 吸收該頻率振動的效果通常下降。最佳值需依結構與地震頻譜設計，不代表永遠等於 1。</p>
+<div class="note">選定的阻尼比套用於建築物等效主結構；TMD 支路依質量比與調諧頻率另行設定。要與台北 101 實際工程數據比對，仍需結構質量、模態頻率、阻尼比及 TMD 設計參數。</div></section>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),g=9.80665,ids=['ax','ay','freq','duration','zeta','mu','tune'];let running=false,t=0,last=0,raf=0,data=[],maxX=0,maxY=0,maxRel=0,settleTimer=0,settledAt=null,autoResetTimer=null,runFinished=false;
+const S=()=>({...Object.fromEntries(ids.map(id=>[id,+$(id).value])),after:120});
+function sync(){let s=S();$('axOut').textContent=s.ax.toFixed(2)+' g';$('ayOut').textContent=s.ay.toFixed(2)+' g';$('freqOut').textContent=s.freq.toFixed(2)+' Hz';$('durationOut').textContent=s.duration+' s';$('zetaOut').textContent=s.zeta.toFixed(2);$('zetaState').textContent=s.zeta===0?'無阻尼':(s.zeta<1?'欠阻尼':(s.zeta===1?'臨界阻尼':'過阻尼'));$('muOut').textContent=(s.mu*100).toFixed(1)+'%';$('tuneOut').textContent=s.tune.toFixed(2)}
+ids.forEach(id=>$(id).oninput=()=>{sync();if(!running){buildComparison();draw()}});
+
+function ground(tt,axis,s){let dir=$('direction').value;if(axis!==dir||tt>s.duration)return 0;let A=(axis==='x'?s.ax:s.ay)*g,f=s.freq*(axis==='y'?1.18:1);if($('wave').value==='sine')return A*Math.sin(2*Math.PI*f*tt);let env=(1-Math.exp(-tt*2.3))*Math.exp(-Math.max(0,tt-3.5)/(s.duration*.42)),ph=axis==='x'?0:.72;return A*env*(.62*Math.sin(2*Math.PI*f*tt+ph)+.25*Math.sin(2*Math.PI*f*1.73*tt+1.2)+.13*Math.sin(2*Math.PI*f*.47*tt+.4))}
+const P=s=>{let m1=1,w=2*Math.PI*.8,k1=w*w,c1=2*s.zeta*w,m2=s.mu,w2=w*s.tune,k2=m2*w2*w2,c2=2*.12*m2*w2;return{m1,m2,k1,c1,k2,c2,kv:w*w,cv:2*s.zeta*w}};
+let q={x:0,vx:0,u:0,vu:0,y:0,vy:0};
+function D(q,tt,s,p){let axg=ground(tt,'x',s),ayg=ground(tt,'y',s);return{x:q.vx,vx:(-p.c1*q.vx-p.k1*q.x-p.c2*(q.vx-q.vu)-p.k2*(q.x-q.u)-p.m1*axg)/p.m1,u:q.vu,vu:(-p.c2*(q.vu-q.vx)-p.k2*(q.u-q.x)-p.m2*axg)/p.m2,y:q.vy,vy:-p.cv*q.vy-p.kv*q.y-ayg}}
+function add(a,b,h){let o={};for(let k in a)o[k]=a[k]+b[k]*h;return o}
+function step(h,s,p){let a=D(q,t,s,p),b=D(add(q,a,h/2),t+h/2,s,p),c=D(add(q,b,h/2),t+h/2,s,p),d=D(add(q,c,h),t+h,s,p);for(let k in q)q[k]+=h*(a[k]+2*b[k]+2*c[k]+d[k])/6;t+=h;maxX=Math.max(maxX,Math.abs(q.x));maxY=Math.max(maxY,Math.abs(q.y));maxRel=Math.max(maxRel,Math.abs(q.u-q.x));if(Math.floor(t*30)!==Math.floor((t-h)*30)){data.push({t,x:q.x,y:q.y,u:q.u});if(data.length>1500)data.shift()}}
+function clear(){t=0;q={x:0,vx:0,u:0,vu:0,y:0,vy:0};data=[];maxX=maxY=maxRel=0;settleTimer=0;settledAt=null;runFinished=false;$('settleM').textContent='等待判定';}
+function grid(ctx,w,h){ctx.clearRect(0,0,w,h);ctx.strokeStyle='#31435d';for(let i=1;i<5;i++){ctx.beginPath();ctx.moveTo(25,h*i/5);ctx.lineTo(w-15,h*i/5);ctx.stroke()}}
+function drawBuilding(){
+ let c=$('building'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ grid(ctx,w,h);
+ const cx=w/2,groundY=h-55;
+ // The building sways as one frame; the damper mass moves relative to it.
+ const buildingPx=Math.max(-45,Math.min(45,q.x*160));
+ const relRaw=(q.u-q.x)*95;
+ // Pendulum geometry: constant cable length, no artificial edge clamp.
+ // Convert relative horizontal displacement to a swing angle. The bob follows
+ // a circular arc; it does not slide horizontally or stop at a visual boundary.
+ const cableLength=145;
+ const theta=Math.atan2(relRaw,cableLength);
+ const relPx=cableLength*Math.sin(theta);
+ const drop=cableLength*Math.cos(theta);
+ const anchorY=92,attachmentY=anchorY+drop,bobR=34,bobY=attachmentY+bobR;
+ ctx.save();
+ ctx.translate(buildingPx,0);
+
+ // Main tower bay and floor diaphragms.
+ ctx.fillStyle='rgba(22,59,87,.14)';
+ ctx.strokeStyle='#52d6e8';ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.moveTo(cx-150,groundY);ctx.lineTo(cx-124,72);
+ ctx.lineTo(cx+124,72);ctx.lineTo(cx+150,groundY);ctx.closePath();
+ ctx.fill();ctx.stroke();
+ for(let i=0;i<8;i++){
+   const y=groundY-i*56;
+   const half=150-(groundY-y)*26/(groundY-72);
+   ctx.strokeStyle='#52d6e8';ctx.lineWidth=3;
+   ctx.beginPath();ctx.moveTo(cx-half+8,y);ctx.lineTo(cx+half-8,y);ctx.stroke();
+ }
+
+ // Overhead suspension girder fixed to the building roof structure.
+ ctx.strokeStyle='#a9bad0';ctx.lineWidth=9;
+ ctx.beginPath();ctx.moveTo(cx-140,anchorY);ctx.lineTo(cx+140,anchorY);ctx.stroke();
+ ctx.strokeStyle='#52d6e8';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(cx-140,anchorY+7);ctx.lineTo(cx+140,anchorY+7);ctx.stroke();
+
+ // Paired lines represent the multiple steel suspension cables in this 2-D view.
+ // Their length stays constant; the ball therefore follows a pendulum arc.
+ const bobX=cx+relPx;
+ ctx.strokeStyle='#d6e0ed';ctx.lineWidth=5;ctx.lineCap='round';
+ for(const offset of [-14,14]){
+   ctx.beginPath();
+   ctx.moveTo(cx+offset,anchorY+5);
+   ctx.lineTo(bobX+offset,attachmentY);
+   ctx.stroke();
+ }
+ ctx.lineCap='butt';
+
+ // Sphere / mass block.
+ const grad=ctx.createRadialGradient(bobX-12,bobY-14,5,bobX,bobY,bobR+5);
+ grad.addColorStop(0,'#ffe69a');grad.addColorStop(1,'#d49b2f');
+ ctx.fillStyle=grad;ctx.strokeStyle='#f3c969';ctx.lineWidth=3;
+ ctx.beginPath();ctx.arc(bobX,bobY,bobR,0,Math.PI*2);ctx.fill();ctx.stroke();
+
+ // Simplified horizontal hydraulic viscous dampers beneath the mass.
+ const damperY=bobY+bobR+24,frameL=cx-140,frameR=cx+140;
+ ctx.lineCap='round';
+ for(const side of [-1,1]){
+   const massEnd=bobX+side*27,frameEnd=side<0?frameL:frameR;
+   const mid=(massEnd+frameEnd)/2;
+   ctx.strokeStyle='#667b96';ctx.lineWidth=10;
+   ctx.beginPath();ctx.moveTo(frameEnd,damperY);ctx.lineTo(mid,damperY);ctx.stroke();
+   ctx.strokeStyle='#f3c969';ctx.lineWidth=4;
+   ctx.beginPath();ctx.moveTo(mid,damperY);ctx.lineTo(massEnd,damperY);ctx.stroke();
+   ctx.fillStyle='#9fb0c8';ctx.beginPath();ctx.arc(frameEnd,damperY,6,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+
+ // Fixed ground and motion labels.
+ ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(35,groundY);ctx.lineTo(w-30,groundY);ctx.stroke();
+ ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';
+ ctx.fillText('地面輸入',40,groundY+28);
+ ctx.fillText('懸吊鋼纜＋擺動球體（示意）',35,36);
+} 
+function drawVertical(){let c=$('vertical'),ctx=c.getContext('2d'),w=c.width,h=c.height;grid(ctx,w,h);let dy=Math.max(-105,Math.min(105,q.y*700)),cx=w/2,gy=h-55;ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(35,gy+dy*.3);ctx.lineTo(w-30,gy+dy*.3);ctx.stroke();ctx.fillStyle='#183d36';ctx.strokeStyle='#79d6a3';ctx.lineWidth=4;ctx.fillRect(cx-55,gy-330+dy,110,330);ctx.strokeRect(cx-55,gy-330+dy,110,330);for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(cx-48,gy-35-i*43+dy);ctx.lineTo(cx+48,gy-35-i*43+dy);ctx.stroke()}ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';ctx.fillText('垂直等效位移',35,38)}
+function drawPlot(){let c=$('plot'),ctx=c.getContext('2d'),w=c.width,h=c.height;grid(ctx,w,h);let a=data.slice(-600);if(a.length<2)return;let mx=Math.max(.04,...a.map(d=>Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.u))))*1.15,x0=25,y0=h/2,ww=w-45,hh=h-45;ctx.strokeStyle='#536781';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(w-12,y0);ctx.stroke();for(let [key,color] of ($('direction').value==='x'?[['x','#52d6e8'],['u','#f3c969']]:[['y','#79d6a3']])){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();a.forEach((d,i)=>{let x=x0+i/(a.length-1)*ww,y=y0-d[key]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText('位移 (m)',30,20);ctx.fillText('時間 →',w-90,h-8)}
+
+let compareCurves=[];
+function buildComparison(){
+ const base=S(), ratios=[.04,1,2.2], dt=.003, end=base.duration+base.after, curves=[];
+ for(const z of ratios){
+  const ss={...base,zeta:z}, pp=P(ss);
+  let state={x:0,vx:0,u:0,vu:0,y:0,vy:0}, tt=0, arr=[];
+  function deriv(st,tm){
+   const axg=ground(tm,'x',ss), ayg=ground(tm,'y',ss);
+   return {x:st.vx,vx:(-pp.c1*st.vx-pp.k1*st.x-pp.c2*(st.vx-st.vu)-pp.k2*(st.x-st.u)-pp.m1*axg)/pp.m1,
+    u:st.vu,vu:(-pp.c2*(st.vu-st.vx)-pp.k2*(st.u-st.x)-pp.m2*axg)/pp.m2,
+    y:st.vy,vy:-pp.cv*st.vy-pp.kv*st.y-ayg};
+  }
+  function plus(a,b,h){let o={};for(let k in a)o[k]=a[k]+b[k]*h;return o}
+  while(tt<=end){
+   if(Math.floor(tt*30)!==Math.floor((tt-dt)*30)||tt===0)arr.push({t:tt,x:state.x,y:state.y});
+   let a=deriv(state,tt),b=deriv(plus(state,a,dt/2),tt+dt/2),c=deriv(plus(state,b,dt/2),tt+dt/2),d=deriv(plus(state,c,dt),tt+dt);
+   for(let k in state)state[k]+=dt*(a[k]+2*b[k]+2*c[k]+d[k])/6;
+   tt+=dt;
+  }
+  curves.push(arr);
+ }
+ compareCurves=curves;
+}
+function drawCompare(){
+ const c=$('compare');if(!c)return;const ctx=c.getContext('2d'),w=c.width,h=c.height;grid(ctx,w,h);
+ if(!compareCurves.length)return;
+ const axis=$('direction').value==='x'?'x':'y';const all=compareCurves.flat(),mx=Math.max(.015,...all.map(d=>Math.abs(d[axis])))*1.12;
+ const x0=42,y0=h/2,ww=w-62,hh=h-65,duration=S().duration+S().after;
+ ctx.strokeStyle='#64748b';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(w-15,y0);ctx.stroke();
+ const colors=['#52d6e8','#f3c969','#f18b9c'];
+ compareCurves.forEach((arr,j)=>{ctx.strokeStyle=colors[j];ctx.lineWidth=3;ctx.beginPath();arr.forEach((d,i)=>{const x=x0+d.t/duration*ww,y=y0-d[axis]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()});
+ ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText(($('direction').value==='x'?'水平':'垂直')+'建築物位移 (m)',x0,20);ctx.fillText('0 s',x0,h-12);ctx.fillText(duration.toFixed(0)+' s',w-55,h-12);
+}
+
+function updateDirection(){
+ const horizontal=$('direction').value==='x';
+ $('rel').parentElement.classList.toggle('hidden',!horizontal);
+ $('axField').classList.toggle('hidden',!horizontal);
+ $('ayField').classList.toggle('hidden',horizontal);
+ document.querySelector('.stage>div:first-child').classList.toggle('hidden',!horizontal);
+ document.querySelector('.stage>div:last-child').classList.toggle('hidden',horizontal);
+ $('plot').parentElement.querySelector('.legend').innerHTML=horizontal
+  ?'<i class="dot" style="background:#52d6e8"></i>水平建築位移 <i class="dot" style="background:#f3c969"></i>TMD 位移'
+  :'<i class="dot" style="background:#79d6a3"></i>垂直建築位移';
+ $('plot').parentElement.querySelector('h2').textContent=horizontal?'水平位移響應曲線':'垂直位移響應曲線';
+}
+function draw(){drawBuilding();drawVertical();drawPlot();drawCompare();$('timeM').textContent=t.toFixed(2)+' s';$('phaseM').textContent=runFinished?(settledAt===null?'尚未停止（達觀察上限）':'已停止，準備自動重置'):(t<S().duration?'地震輸入中':'震後自由衰減');$('afterElapsed').textContent=Math.max(0,t-S().duration).toFixed(2)+' s';$('maxDisp').textContent=($('direction').value==='x'?maxX:maxY).toFixed(3)+' m';$('maxDispLabel').textContent=$('direction').value==='x'?'水平最大位移':'垂直最大位移';$('rel').textContent=maxRel.toFixed(3)+' m'}
+function isSettled(s){
+ const posTol=0.003, velTol=0.003;
+ if($('direction').value==='x') return Math.abs(q.x)<posTol && Math.abs(q.u-q.x)<posTol && Math.abs(q.vx)<velTol && Math.abs(q.vu-q.vx)<velTol;
+ return Math.abs(q.y)<posTol && Math.abs(q.vy)<velTol;
+}
+function finishRun(stopped){
+ running=false;runFinished=true;
+ if(stopped){settledAt=t-S().duration;$('settleM').textContent=settledAt.toFixed(2)+' s';}
+ else {$('settleM').textContent='超過 120 s，尚未停止';}
+ draw();
+ autoResetTimer=setTimeout(()=>{clear();draw();$('phaseM').textContent='已自動重置';},5000);
+}
+function loop(now){
+ if(!running)return;
+ let s=S(),p=P(s),elapsed=Math.min(.05,(now-last)/1000||0);last=now;
+ let n=Math.max(1,Math.ceil(elapsed/.002)),h=elapsed/n;
+ for(let i=0;i<n;i++){
+  step(h,s,p);
+  if(t>=s.duration){
+   if(isSettled(s))settleTimer+=h;else settleTimer=0;
+  }
+ }
+ if(t>=s.duration && settleTimer>=2){finishRun(true);return;}
+ if(t>=s.duration+s.after){finishRun(false);return;}
+ draw();raf=requestAnimationFrame(loop);
+}
+$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();buildComparison();drawCompare();running=true;last=performance.now();raf=requestAnimationFrame(loop)};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};sync();updateDirection();clear();buildComparison();draw();
+})();
+</script></body></html>
