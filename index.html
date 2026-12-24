@@ -89,7 +89,8 @@ canvas{max-width:100%;height:auto;aspect-ratio:640/570}
 <script>
 (()=>{
 const $=id=>document.getElementById(id),g=9.80665,ids=['ax','ay','freq','duration','zeta','mu','tune'];let running=false,t=0,last=0,raf=0,data=[],maxX=0,maxY=0,maxRel=0,settleTimer=0,settledAt=null,autoResetTimer=null,compareTimer=null,runFinished=false;
-const BUILDING_HEIGHT=508,ROOF_DISPLACEMENT_ALERT=BUILDING_HEIGHT*0.02,TMD_STROKE_ALERT=1.25;\nconst S=()=>({...Object.fromEntries(ids.map(id=>[id,+$(id).value])),after:120});
+const BUILDING_HEIGHT=508,ROOF_DISPLACEMENT_ALERT=BUILDING_HEIGHT*0.02,TMD_STROKE_ALERT=1.25;
+const S=()=>({...Object.fromEntries(ids.map(id=>[id,+$(id).value])),after:120});
 function sync(){let s=S();$('diagF1').textContent='0.80 Hz';$('diagF2').textContent=(0.80*s.tune).toFixed(2)+' Hz';$('diagZeta').textContent=s.zeta.toFixed(2);$('axOut').textContent=s.ax.toFixed(2)+' g';$('ayOut').textContent=s.ay.toFixed(2)+' g';$('freqOut').textContent=s.freq.toFixed(2)+' Hz';$('durationOut').textContent=s.duration+' s';$('zetaOut').textContent=s.zeta.toFixed(2);$('zetaState').textContent=s.zeta===0?'無阻尼':(s.zeta<1?'欠阻尼':(s.zeta===1?'臨界阻尼':'過阻尼'));$('muOut').textContent=(s.mu*100).toFixed(1)+'%';$('tuneOut').textContent=s.tune.toFixed(2)}
 function scheduleComparison(){if(compareTimer)clearTimeout(compareTimer);compareTimer=setTimeout(()=>{compareTimer=null;safeBuildComparison()},180)}
 ids.forEach(id=>$(id).oninput=()=>{sync();if(!running){draw();scheduleComparison()}});
@@ -304,7 +305,15 @@ function updateDirection(){
   :'<i class="dot" style="background:#79d6a3"></i>垂直建築位移';
  $('plot').parentElement.querySelector('h2').textContent=horizontal?'水平位移響應曲線':'垂直位移響應曲線';
 }
-function draw(){drawBuilding();drawVertical();drawPlot();drawCompare();$('timeM').textContent=t.toFixed(2)+' s';$('phaseM').textContent=runFinished?(settledAt===null?'尚未停止（達觀察上限）':'已停止，準備自動重置'):(t<S().duration?'地震輸入中':'震後自由衰減');$('afterElapsed').textContent=Math.max(0,t-S().duration).toFixed(2)+' s';$('maxDisp').textContent=($('direction').value==='x'?maxX:maxY).toFixed(3)+' m';$('maxDispLabel').textContent=$('direction').value==='x'?'水平最大位移':'垂直最大位移';$('rel').textContent=maxRel.toFixed(3)+' m';updateSafetyStatus()}\nfunction updateSafetyStatus(){\n const card=$('safetyMetric'),label=$('safetyM');\n card.classList.remove('warning','danger');\n if($('direction').value==='x' && maxX>=ROOF_DISPLACEMENT_ALERT){card.classList.add('danger');label.textContent='倒塌警戒：主結構位移超限';}\n else if($('direction').value==='x' && maxRel>=TMD_STROKE_ALERT){card.classList.add('warning');label.textContent='TMD 行程超限；非大樓倒塌';}\n else if(t===0){label.textContent='尚未模擬';}\n else if(runFinished){label.textContent='未達示意警戒值';}\n else {label.textContent='未達示意警戒值';}\n}
+function draw(){drawBuilding();drawVertical();drawPlot();drawCompare();$('timeM').textContent=t.toFixed(2)+' s';$('phaseM').textContent=runFinished?(settledAt===null?'尚未停止（達觀察上限）':'已停止，準備自動重置'):(t<S().duration?'地震輸入中':'震後自由衰減');$('afterElapsed').textContent=Math.max(0,t-S().duration).toFixed(2)+' s';$('maxDisp').textContent=($('direction').value==='x'?maxX:maxY).toFixed(3)+' m';$('maxDispLabel').textContent=$('direction').value==='x'?'水平最大位移':'垂直最大位移';$('rel').textContent=maxRel.toFixed(3)+' m';updateSafetyStatus()}\nfunction updateSafetyStatus(){
+ const card=$('safetyMetric'),label=$('safetyM');
+ card.classList.remove('warning','danger');
+ if($('direction').value==='x' && maxX>=ROOF_DISPLACEMENT_ALERT){card.classList.add('danger');label.textContent='倒塌警戒：主結構位移超限';}
+ else if($('direction').value==='x' && maxRel>=TMD_STROKE_ALERT){card.classList.add('warning');label.textContent='TMD 行程超限；非大樓倒塌';}
+ else if(t===0){label.textContent='尚未模擬';}
+ else if(runFinished){label.textContent='未達示意警戒值';}
+ else {label.textContent='未達示意警戒值';}
+}
 function isSettled(s){
  // Hysteresis: enter below 0.003; once qualifying, remain until above 0.004.
  const posTol=settleTimer>0?0.004:0.003,velTol=settleTimer>0?0.004:0.003;
