@@ -96,35 +96,6 @@ function ground(tt,axis,s){let dir=$('direction').value;if(axis!==dir||tt>s.dura
 // H(s)=C(sI-A)^(-1)B and h(t)=C exp(A t)B.
 // The augmented matrix exponential applies the zero-order-hold convolution update
 // for each sampled ground-acceleration interval, including repeated/near-repeated poles.
-const C={
- add:(a,b)=>[a[0]+b[0],a[1]+b[1]],
- sub:(a,b)=>[a[0]-b[0],a[1]-b[1]],
- mul:(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],
- div:(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]},
- exp:a=>{const e=Math.exp(a[0]);return[e*Math.cos(a[1]),e*Math.sin(a[1])]},
- abs:a=>Math.hypot(a[0],a[1])
-};
-function polyAdd(a,b,sign=1){const n=Math.max(a.length,b.length),r=Array(n).fill(0);for(let i=0;i<n;i++)r[i]=(a[i]||0)+sign*(b[i]||0);return r}
-function polyMul(a,b){const r=Array(a.length+b.length-1).fill(0);for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++)r[i+j]+=a[i]*b[j];return r}
-function polyAt(a,z){let v=[0,0];for(let i=a.length-1;i>=0;i--)v=C.add(C.mul(v,z),[a[i],0]);return v}
-function polyDeriv(a){return a.slice(1).map((v,i)=>v*(i+1))}
-function polynomialRoots(a){
- const n=a.length-1,lead=a[n],co=a.map(v=>v/lead);
- if(n===1)return [[-co[0],0]];
- const bound=1+Math.max(...co.slice(0,n).map(Math.abs));
- let roots=Array.from({length:n},(_,k)=>{const ang=2*Math.PI*k/n+.31;return[bound*Math.cos(ang),bound*Math.sin(ang)]});
- for(let iter=0;iter<500;iter++){
-  let maxDelta=0;
-  for(let i=0;i<n;i++){
-   let den=[1,0];for(let j=0;j<n;j++)if(i!==j)den=C.mul(den,C.sub(roots[i],roots[j]));
-   if(C.abs(den)<1e-18)den=C.add(den,[1e-12,1e-12]);
-   const delta=C.div(polyAt(co,roots[i]),den);
-   roots[i]=C.sub(roots[i],delta);maxDelta=Math.max(maxDelta,C.abs(delta));
-  }
-  if(maxDelta<1e-11)break;
- }
- return roots;
-}
 // Inverse-Laplace realization that remains well-conditioned at repeated/near-repeated poles.
 // For H(s)=N(s)/D(s), build H(s)=C(sI-A)^(-1)B. Then
 // h(t)=C exp(A t) B is the inverse Laplace impulse response.
@@ -149,7 +120,7 @@ function matExp(M){
  for(let k=0;k<scale;k++)R=matMul(R,R);
  return R;
 }
-function makeModalTransfer(num,den){
+function makeTransferStateSpace(num,den){
  const n=den.length-1,lead=den[n];
  if(n<1||!Number.isFinite(lead)||Math.abs(lead)<1e-14)throw new Error('傳遞函數分母階數或最高次係數無效');
  // Controllable companion realization for ascending-coefficient polynomials.
@@ -191,7 +162,7 @@ function P(s,zeta=s.zeta){
  const n1=polyAdd(dd.map(v=>m1*v),bb.map(v=>m2*v),-1).map(v=>-v);
  const n2=polyAdd(aa.map(v=>m2*v),bb.map(v=>m1*v),-1).map(v=>-v);
  const kv=w1*w1,cv=2*zeta*w1;
- return {hx:makeModalTransfer(n1,det),hu:makeModalTransfer(n2,det),hy:makeModalTransfer([-1],[kv,cv,1])};
+ return {hx:makeTransferStateSpace(n1,det),hu:makeTransferStateSpace(n2,det),hy:makeTransferStateSpace([-1],[kv,cv,1])};
 }
 let q={x:0,vx:0,u:0,vu:0,y:0,vy:0},activeModels=null;
 function clear(){
