@@ -121,6 +121,14 @@ function makeModalTransfer(num,den){
   for(const m of modes){const ep=C.exp([m.p[0]*dt,m.p[1]*dt]);const b=C.div(C.sub(ep,[1,0]),m.p);m.z=C.add(C.mul(ep,m.z),[b[0]*input,b[1]*input])}
  }};
 }
+function makeCriticalTransfer(w){
+ let z1=0,z2=0;
+ return {advance(dt,input){
+  const e=Math.exp(-w*dt),old=z1;
+  z1=e*z1+(1-e)*input/w;
+  z2=e*z2+dt*e*old+input*(1-e*(1+w*dt))/(w*w);
+ },output(){return{x:-z2,v:w*z2-z1}}};
+}
 function P(s,zeta=s.zeta){
  const m1=1,w1=2*Math.PI*.8,k1=m1*w1*w1,c1=2*zeta*m1*w1;
  const m2=s.mu,w2=w1*s.tune,k2=m2*w2*w2,c2=2*.12*m2*w2;
@@ -129,9 +137,9 @@ function P(s,zeta=s.zeta){
  const n1=polyAdd(dd.map(v=>m1*v),bb.map(v=>m2*v),-1).map(v=>-v);
  const n2=polyAdd(aa.map(v=>m2*v),bb.map(v=>m1*v),-1).map(v=>-v);
  const kv=w1*w1,cv=2*zeta*w1;
- return {hx:makeModalTransfer(n1,det),hu:makeModalTransfer(n2,det),hy:makeModalTransfer([-1],[kv,cv,1])};
+ return {hx:makeModalTransfer(n1,det),hu:makeModalTransfer(n2,det),hy:(Math.abs(zeta-1)<1e-8?makeCriticalTransfer(w1):makeModalTransfer([-1],[kv,cv,1]))};
 }
-let q={x:0,vx:0,u:0,vu:0,y:0,vy:0};
+let q={x:0,vx:0,u:0,vu:0,y:0,vy:0},activeModels=null;
 function step(h,s,models){
  const tm=t+h/2,axg=ground(tm,'x',s),ayg=ground(tm,'y',s);
  if($('direction').value==='x'){
@@ -287,7 +295,7 @@ function finishRun(stopped){
 }
 function loop(now){
  if(!running)return;
- let s=S(),p=P(s),elapsed=Math.min(.05,(now-last)/1000||0);last=now;
+ let s=S(),p=activeModels,elapsed=Math.min(.05,(now-last)/1000||0);last=now;
  let n=Math.max(1,Math.ceil(elapsed/.002)),h=elapsed/n;
  for(let i=0;i<n;i++){
   step(h,s,p);
@@ -299,6 +307,6 @@ function loop(now){
  if(t>=s.duration+s.after){finishRun(false);return;}
  draw();raf=requestAnimationFrame(loop);
 }
-$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();buildComparison();drawCompare();running=true;last=performance.now();raf=requestAnimationFrame(loop)};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};sync();updateDirection();clear();buildComparison();draw();
+$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();activeModels=P(S());buildComparison();drawCompare();running=true;last=performance.now();raf=requestAnimationFrame(loop)};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};sync();updateDirection();clear();buildComparison();draw();
 })();
 </script></body></html>
