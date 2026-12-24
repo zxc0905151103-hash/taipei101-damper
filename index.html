@@ -63,7 +63,7 @@ canvas{max-width:100%;height:auto;aspect-ratio:640/570}
 <div class="note">地震輸入在設定時間結束後歸零。系統會持續觀察震後自由衰減，當目前模擬方向的位移小於 0.003 m、速度小於 0.003 m/s，且連續維持 2 秒，就判定停止；記錄震後停止所需時間，顯示 5 秒後自動重置。最多觀察 120 秒，若仍未達門檻，會標示「尚未停止（達觀察上限）」。模擬地震波為合成訊號，非實際測站紀錄。</div></section>
 <section class="panel"><h2>結構動態視覺化</h2><div class="stage"><div><h3>左右方向｜鋼纜懸吊式 TMD</h3><canvas id="building" width="640" height="570"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>建築物 <i class="dot" style="background:#f3c969"></i>阻尼球 <i class="dot" style="background:#f18b9c"></i>地面</div></div><div><h3>上下方向｜垂直等效模型</h3><canvas id="vertical" width="640" height="570"></canvas><div class="legend"><i class="dot" style="background:#79d6a3"></i>垂直響應 <i class="dot" style="background:#f18b9c"></i>地面</div></div></div>
 <div class="metrics"><div class="metric"><span>經過時間／總時間</span><strong id="timeM">0.00 / 40.00 s</strong></div><div class="metric"><span>目前階段</span><strong id="phaseM">待機</strong></div><div class="metric" id="safetyMetric"><span>主結構安全判讀</span><strong id="safetyM">尚未模擬</strong></div><div class="metric"><span>震後已觀察時間</span><strong id="afterElapsed">0.00 s</strong></div><div class="metric"><span>震後停止所需時間</span><strong id="settleM">等待判定</strong></div><div class="metric" id="maxDispMetric"><span id="maxDispLabel">水平最大位移</span><strong id="maxDisp">0.000 m</strong></div><div class="metric"><span>峰值 TMD 相對位移</span><strong id="rel">0.000 m</strong></div></div>
-<div class="note">此為教學用等效模型與非比例示意圖。安全判讀以水平屋頂位移達建築高度 2%（約 10.16 m）作為「倒塌警戒」示意門檻；這不是台北 101 的實際倒塌判定或法規限值，真實倒塌需依樓層間位移角、構件強度、塑性變形及非線性分析判斷。TMD 行程超限會另外標示，不會誤判成大樓倒塌。實際台北 101 阻尼球由多條鋼纜懸吊，上方固定於結構，下方配置油壓黏滯阻尼器；實際尺寸與配置不依本圖比例。</div></section>
+<div class="note">此為教學用等效模型與非比例示意圖。安全判讀改以屋頂位移／建築高度作為「模型結構反應指標」：0.5% 為注意、1% 為高反應、2% 為極高反應並提示需進一步非線性安全評估；這些是教學示意門檻，不是台北 101 的法規限值或實際倒塌判定。單自由度等效模型無法直接判定樓層間位移角、構件破壞或倒塌。TMD 行程超限會另外標示，不會誤判成大樓倒塌。實際台北 101 阻尼球由多條鋼纜懸吊，上方固定於結構，下方配置油壓黏滯阻尼器；實際尺寸與配置不依本圖比例。</div></section>
 <section class="panel full"><h2>即時位移響應曲線</h2><canvas id="plot" class="chart" width="1200" height="420"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>水平建築位移 <i class="dot" style="background:#79d6a3"></i>垂直建築位移 <i class="dot" style="background:#f3c969"></i>TMD 位移</div></section>
 <section class="panel full"><h2>三種阻尼狀態｜同一地震輸入比較</h2><p class="small">三條曲線使用相同地震波；地震輸入結束後，系統進入自由衰減階段。可比較震後振幅與趨於平衡的速度。</p><canvas id="compare" class="chart" width="1200" height="420"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>欠阻尼 ζ=0.04 <i class="dot" style="background:#f3c969"></i>臨界阻尼 ζ=1.00 <i class="dot" style="background:#f18b9c"></i>過阻尼 ζ=2.20</div></section>
 <section class="panel full"><h2>計算核心｜傳遞函數與反拉普拉斯</h2>
@@ -89,7 +89,7 @@ canvas{max-width:100%;height:auto;aspect-ratio:640/570}
 <script>
 (()=>{
 const $=id=>document.getElementById(id),g=9.80665,ids=['ax','ay','freq','duration','zeta','mu','tune'];let running=false,t=0,last=0,raf=0,data=[],maxX=0,maxY=0,maxRel=0,settleTimer=0,settledAt=null,autoResetTimer=null,compareTimer=null,runFinished=false;
-const BUILDING_HEIGHT=508,ROOF_DISPLACEMENT_ALERT=BUILDING_HEIGHT*0.02,TMD_STROKE_ALERT=1.25;
+const BUILDING_HEIGHT=508,ROOF_WATCH_RATIO=0.005,ROOF_HIGH_RATIO=0.01,ROOF_EXTREME_RATIO=0.02,TMD_STROKE_ALERT=1.25;
 const S=()=>({...Object.fromEntries(ids.map(id=>[id,+$(id).value])),after:120});
 function sync(){let s=S();$('diagF1').textContent='0.80 Hz';$('diagF2').textContent=(0.80*s.tune).toFixed(2)+' Hz';$('diagZeta').textContent=s.zeta.toFixed(2);$('axOut').textContent=s.ax.toFixed(2)+' g';$('ayOut').textContent=s.ay.toFixed(2)+' g';$('freqOut').textContent=s.freq.toFixed(2)+' Hz';$('durationOut').textContent=s.duration+' s';$('zetaOut').textContent=s.zeta.toFixed(2);$('zetaState').textContent=s.zeta===0?'無阻尼':(s.zeta<1?'欠阻尼':(s.zeta===1?'臨界阻尼':'過阻尼'));$('muOut').textContent=(s.mu*100).toFixed(1)+'%';$('tuneOut').textContent=s.tune.toFixed(2)}
 function scheduleComparison(){if(compareTimer)clearTimeout(compareTimer);compareTimer=setTimeout(()=>{compareTimer=null;safeBuildComparison()},180)}
@@ -309,11 +309,26 @@ function draw(){drawBuilding();drawVertical();drawPlot();drawCompare();$('timeM'
 function updateSafetyStatus(){
  const card=$('safetyMetric'),label=$('safetyM');
  card.classList.remove('warning','danger');
- if($('direction').value==='x' && maxX>=ROOF_DISPLACEMENT_ALERT){card.classList.add('danger');label.textContent='倒塌警戒：主結構位移超限';}
- else if($('direction').value==='x' && maxRel>=TMD_STROKE_ALERT){card.classList.add('warning');label.textContent='TMD 行程超限；非大樓倒塌';}
- else if(t===0){label.textContent='尚未模擬';}
- else if(runFinished){label.textContent='未達示意警戒值';}
- else {label.textContent='未達示意警戒值';}
+ const horizontal=$('direction').value==='x';
+ const peak=horizontal?maxX:maxY;
+ const ratio=peak/BUILDING_HEIGHT;
+ if(ratio>=ROOF_EXTREME_RATIO){
+  card.classList.add('danger');
+  label.textContent='極高結構反應：需進一步非線性安全評估';
+ }else if(ratio>=ROOF_HIGH_RATIO){
+  card.classList.add('danger');
+  label.textContent='高結構反應警戒：屋頂位移比 '+(ratio*100).toFixed(2)+'%';
+ }else if(ratio>=ROOF_WATCH_RATIO){
+  card.classList.add('warning');
+  label.textContent='結構反應注意：屋頂位移比 '+(ratio*100).toFixed(2)+'%';
+ }else if(horizontal && maxRel>=TMD_STROKE_ALERT){
+  card.classList.add('warning');
+  label.textContent='TMD 行程超限；主結構尚未達位移警戒';
+ }else if(t===0){
+  label.textContent='尚未模擬';
+ }else{
+  label.textContent='主結構位移未達示意警戒';
+ }
 }
 function isSettled(s){
  // Hysteresis: enter below 0.003; once qualifying, remain until above 0.004.
