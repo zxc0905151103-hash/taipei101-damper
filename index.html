@@ -140,6 +140,18 @@ function P(s,zeta=s.zeta){
  return {hx:makeModalTransfer(n1,det),hu:makeModalTransfer(n2,det),hy:(Math.abs(zeta-1)<1e-8?makeCriticalTransfer(w1):makeModalTransfer([-1],[kv,cv,1]))};
 }
 let q={x:0,vx:0,u:0,vu:0,y:0,vy:0},activeModels=null;
+function clear(){
+ running=false;cancelAnimationFrame(raf);
+ t=0;last=0;data=[];maxX=0;maxY=0;maxRel=0;
+ settleTimer=0;settledAt=null;runFinished=false;
+ q={x:0,vx:0,u:0,vu:0,y:0,vy:0};activeModels=null;
+ $('timeM').textContent='0.00 s';
+ $('afterElapsed').textContent='0.00 s';
+ $('settleM').textContent='—';
+ $('phaseM').textContent='等待開始';
+ $('maxDisp').textContent='0.000 m';
+ $('rel').textContent='0.000 m';
+}
 function step(h,s,models){
  const tm=t+h/2,axg=ground(tm,'x',s),ayg=ground(tm,'y',s);
  if($('direction').value==='x'){
