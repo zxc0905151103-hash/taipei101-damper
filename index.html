@@ -328,6 +328,27 @@ function loop(now){
  if(t>=s.duration+s.after){finishRun(false);return;}
  draw();raf=requestAnimationFrame(loop);
 }
-$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();activeModels=P(S());buildComparison();drawCompare();running=true;last=performance.now();raf=requestAnimationFrame(loop)};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};sync();updateDirection();clear();buildComparison();draw();
+$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();activeModels=P(S());buildComparison();drawCompare();running=true;last=performance.now();raf=requestAnimationFrame(loop)};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};
+// Runtime diagnostics: show the actual browser exception on the page.
+function showRuntimeError(err){
+ let box=document.getElementById('runtimeError');
+ if(!box){
+  box=document.createElement('div');box.id='runtimeError';
+  box.style.cssText='position:fixed;z-index:99999;left:10px;right:10px;bottom:10px;max-height:35vh;overflow:auto;background:#3b1018;color:#fff;border:2px solid #ff7185;border-radius:10px;padding:12px;font:13px/1.5 monospace;white-space:pre-wrap';
+  document.body.appendChild(box);
+ }
+ box.textContent='模擬器 JavaScript 錯誤：\\n'+(err&&err.stack?err.stack:String(err));
+}
+window.addEventListener('error',e=>showRuntimeError(e.error||e.message));
+window.addEventListener('unhandledrejection',e=>showRuntimeError(e.reason));
+function safeBuildComparison(){
+ try{buildComparison();drawCompare();}
+ catch(err){showRuntimeError(err);}
+}
+try{
+ sync();updateDirection();clear();draw();
+ // Render the structure first; comparison is secondary and must not block startup.
+ setTimeout(safeBuildComparison,0);
+}catch(err){showRuntimeError(err);}
 })();
 </script></body></html>
