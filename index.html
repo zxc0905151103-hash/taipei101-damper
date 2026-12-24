@@ -66,6 +66,17 @@ canvas{max-width:100%;height:auto;aspect-ratio:640/570}
 <div class="note">此為教學用等效模型與非比例示意圖。實際台北 101 阻尼球由多條鋼纜懸吊，上方固定於結構，下方配置油壓黏滯阻尼器；實際尺寸與配置不依本圖比例。</div></section>
 <section class="panel full"><h2>即時位移響應曲線</h2><canvas id="plot" class="chart" width="1200" height="420"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>水平建築位移 <i class="dot" style="background:#79d6a3"></i>垂直建築位移 <i class="dot" style="background:#f3c969"></i>TMD 位移</div></section>
 <section class="panel full"><h2>三種阻尼狀態｜同一地震輸入比較</h2><p class="small">三條曲線使用相同地震波；地震輸入結束後，系統進入自由衰減階段。可比較震後振幅與趨於平衡的速度。</p><canvas id="compare" class="chart" width="1200" height="420"></canvas><div class="legend"><i class="dot" style="background:#52d6e8"></i>欠阻尼 ζ=0.04 <i class="dot" style="background:#f3c969"></i>臨界阻尼 ζ=1.00 <i class="dot" style="background:#f18b9c"></i>過阻尼 ζ=2.20</div></section>
+<section class="panel full"><h2>計算核心｜傳遞函數與反拉普拉斯</h2>
+<div class="metrics">
+ <div class="metric"><span>水平模型</span><strong>二自由度</strong></div>
+ <div class="metric"><span>垂直模型</span><strong>單自由度</strong></div>
+ <div class="metric"><span>時域更新</span><strong>矩陣指數</strong></div>
+</div>
+<p class="small"><b>拉氏域：</b> H(s) = C(sI − A)⁻¹B</p>
+<p class="small"><b>反拉普拉斯：</b> h(t) = C exp(At)B</p>
+<p class="small"><b>每一時間步的輸入卷積更新：</b> zₖ₊₁ = Φzₖ + Γaᵍ, 其中 Φ = exp(AΔt)，Γ 由增廣矩陣指數取得。這個更新直接對傳遞函數的狀態實現做反拉普拉斯，不是對原始二階方程使用 Euler 或 RK4。</p>
+<p class="small">模擬主計算時間步長上限為 0.002 s；比較曲線使用 0.01 s。黃色虛線標示地震輸入結束，虛線右側為震後自由衰減。</p>
+</section>
 <section class="panel full"><h2>模型說明｜拉普拉斯變換</h2><p class="small">水平向採建築物主質量與調諧質量阻尼器（TMD）組成的二自由度模型；垂直向採等效單自由度模型。位移皆相對地面。</p><p class="small">水平動畫中，建築物相對地面左右位移；阻尼球則以鋼纜懸吊於上方支承，球體相對建築物沿弧線擺動；鋼纜長度保持固定且全程張緊，不會在畫面邊緣被截停。球體因慣性相對建築物運動，常呈反向相位，以降低主結構振幅。圖中鋼纜數量、長度及擺角均為示意，非實際比例。</p>
 <p><b>水平二自由度：</b></p><p class="small">m₁ẍ₁ + c₁ẋ₁ + k₁x₁ + c₂(ẋ₁−ẋ₂) + k₂(x₁−x₂) = −m₁aᵍₓ(t)</p><p class="small">m₂ẍ₂ + c₂(ẋ₂−ẋ₁) + k₂(x₂−x₁) = −m₂aᵍₓ(t)</p>
 <p><b>垂直單自由度：</b></p><p class="small">mᵥÿ + cᵥẏ + kᵥy = −mᵥaᵍᵧ(t)</p><p><b>拉普拉斯域（零初始條件）：</b></p><p class="small">(ms² + cs + k)X(s) = −mAᵍ(s)</p>
@@ -260,7 +271,7 @@ function drawBuilding(){
  ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';ctx.fillText('台北 101 等效退縮結構（示意）',35,36);ctx.fillText('地面輸入',40,groundY+28);
 }
 function drawVertical(){let c=$('vertical'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);let dy=Math.max(-105,Math.min(105,q.y*700)),cx=w/2,gy=h-55;ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(35,gy+dy*.3);ctx.lineTo(w-30,gy+dy*.3);ctx.stroke();ctx.fillStyle='#183d36';ctx.strokeStyle='#79d6a3';ctx.lineWidth=4;ctx.fillRect(cx-55,gy-330+dy,110,330);ctx.strokeRect(cx-55,gy-330+dy,110,330);for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(cx-48,gy-35-i*43+dy);ctx.lineTo(cx+48,gy-35-i*43+dy);ctx.stroke()}ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';ctx.fillText('垂直等效位移',35,38)}
-function drawPlot(){let c=$('plot'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);let a=data.slice(-600);if(a.length<2)return;let mx=Math.max(.04,...a.map(d=>Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.u))))*1.15,x0=25,y0=h/2,ww=w-45,hh=h-45;ctx.strokeStyle='#536781';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(w-12,y0);ctx.stroke();for(let [key,color] of ($('direction').value==='x'?[['x','#52d6e8'],['u','#f3c969']]:[['y','#79d6a3']])){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();a.forEach((d,i)=>{let x=x0+i/(a.length-1)*ww,y=y0-d[key]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText('位移 (m)',30,20);ctx.fillText('時間 →',w-90,h-8)}
+function drawPlot(){let c=$('plot'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);let a=data.slice(-600);if(a.length<2)return;let mx=Math.max(.04,...a.map(d=>Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.u))))*1.15,x0=25,y0=h/2,ww=w-45,hh=h-45;ctx.strokeStyle='#536781';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(w-12,y0);ctx.stroke();for(let [key,color] of ($('direction').value==='x'?[['x','#52d6e8'],['u','#f3c969']]:[['y','#79d6a3']])){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();a.forEach((d,i)=>{let x=x0+i/(a.length-1)*ww,y=y0-d[key]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText('位移 (m)',30,20);ctx.fillText('時間 →',w-90,h-8);ctx.fillStyle='#9fb0c8';ctx.font='12px sans-serif';ctx.fillText(mx.toFixed(3)+' m',w-95,32);ctx.fillText((-mx).toFixed(3)+' m',w-95,h-34)}
 
 let compareCurves=[];
 function buildComparison(){
@@ -292,6 +303,7 @@ function drawCompare(){
  const colors=['#52d6e8','#f3c969','#f18b9c'];
  compareCurves.forEach((arr,j)=>{ctx.strokeStyle=colors[j];ctx.lineWidth=3;ctx.beginPath();arr.forEach((d,i)=>{const x=x0+d.t/duration*ww,y=y0-d[axis]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()});
  ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText(($('direction').value==='x'?'水平':'垂直')+'建築物位移 (m)',x0,20);ctx.fillText('0 s',x0,h-12);ctx.fillText(duration.toFixed(0)+' s',w-55,h-12);
+ for(let k=-2;k<=2;k++){const yy=y0-k*(hh/4);ctx.strokeStyle='rgba(159,176,200,.28)';ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(w-15,yy);ctx.stroke();ctx.fillStyle='#9fb0c8';ctx.font='12px sans-serif';ctx.fillText(((-k*mx/2).toFixed(3))+' m',2,yy+4)}
  const quakeX=x0+S().duration/duration*ww;ctx.save();ctx.setLineDash([9,7]);ctx.strokeStyle='#f3c969';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(quakeX,35);ctx.lineTo(quakeX,h-32);ctx.stroke();ctx.restore();ctx.fillStyle='#f3c969';ctx.fillText('地震結束',Math.min(quakeX+8,w-120),43);
 }
 
@@ -315,7 +327,7 @@ function isSettled(s){
  return Math.abs(q.y)<posTol && Math.abs(q.vy)<velTol;
 }
 function finishRun(stopped){
- running=false;runFinished=true;
+ running=false;runFinished=true;scheduleComparison();
  if(stopped){settledAt=t-S().duration;$('settleM').textContent=settledAt.toFixed(2)+' s';}
  else {$('settleM').textContent='超過 120 s，尚未停止';}
  draw();
