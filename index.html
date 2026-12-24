@@ -157,6 +157,17 @@ function makeTransferStateSpace(num,den){
   state=next;lastInput=input;
  },output};
 }
+// Polynomial helpers; coefficients are stored in ascending powers of s.
+function polyAdd(a,b,scale=1){
+ const n=Math.max(a.length,b.length),r=Array(n).fill(0);
+ for(let i=0;i<n;i++)r[i]=(a[i]||0)+scale*(b[i]||0);
+ return r;
+}
+function polyMul(a,b){
+ const r=Array(a.length+b.length-1).fill(0);
+ for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++)r[i+j]+=a[i]*b[j];
+ return r;
+}
 function P(s,zeta=s.zeta){
  const m1=1,w1=2*Math.PI*.8,k1=m1*w1*w1,c1=2*zeta*m1*w1;
  const m2=s.mu,w2=w1*s.tune,k2=m2*w2*w2,c2=2*.12*m2*w2;
