@@ -71,11 +71,14 @@ canvas{max-width:100%;height:auto;aspect-ratio:640/570}
  <div class="metric"><span>水平模型</span><strong>二自由度</strong></div>
  <div class="metric"><span>垂直模型</span><strong>單自由度</strong></div>
  <div class="metric"><span>時域更新</span><strong>矩陣指數</strong></div>
+ <div class="metric"><span>主結構設定自然頻率</span><strong id="diagF1">0.80 Hz</strong></div>
+ <div class="metric"><span>TMD 設定自然頻率</span><strong id="diagF2">0.80 Hz</strong></div>
+ <div class="metric"><span>主結構阻尼比</span><strong id="diagZeta">0.04</strong></div>
 </div>
 <p class="small"><b>拉氏域：</b> H(s) = C(sI − A)⁻¹B</p>
 <p class="small"><b>反拉普拉斯：</b> h(t) = C exp(At)B</p>
 <p class="small"><b>每一時間步的輸入卷積更新：</b> zₖ₊₁ = Φzₖ + Γaᵍ, 其中 Φ = exp(AΔt)，Γ 由增廣矩陣指數取得。這個更新直接對傳遞函數的狀態實現做反拉普拉斯，不是對原始二階方程使用 Euler 或 RK4。</p>
-<p class="small">模擬主計算時間步長上限為 0.002 s；比較曲線使用 0.01 s。黃色虛線標示地震輸入結束，虛線右側為震後自由衰減。</p>
+<p class="small">目前參數快照：主結構設定自然頻率 0.80 Hz；TMD 設定自然頻率 = 0.80 × 調諧頻率比；主結構阻尼比由左側滑桿設定，TMD 支路阻尼比固定為 0.12。矩陣指數法直接計算反拉普拉斯響應，不需要在近重根時分別計算單根留數。</p><p class="small">模擬主計算時間步長上限為 0.002 s；比較曲線使用 0.01 s。黃色虛線標示地震輸入結束，虛線右側為震後自由衰減。</p>
 </section>
 <section class="panel full"><h2>模型說明｜拉普拉斯變換</h2><p class="small">水平向採建築物主質量與調諧質量阻尼器（TMD）組成的二自由度模型；垂直向採等效單自由度模型。位移皆相對地面。</p><p class="small">水平動畫中，建築物相對地面左右位移；阻尼球則以鋼纜懸吊於上方支承，球體相對建築物沿弧線擺動；鋼纜長度保持固定且全程張緊，不會在畫面邊緣被截停。球體因慣性相對建築物運動，常呈反向相位，以降低主結構振幅。圖中鋼纜數量、長度及擺角均為示意，非實際比例。</p>
 <p><b>水平二自由度：</b></p><p class="small">m₁ẍ₁ + c₁ẋ₁ + k₁x₁ + c₂(ẋ₁−ẋ₂) + k₂(x₁−x₂) = −m₁aᵍₓ(t)</p><p class="small">m₂ẍ₂ + c₂(ẋ₂−ẋ₁) + k₂(x₂−x₁) = −m₂aᵍₓ(t)</p>
@@ -87,7 +90,7 @@ canvas{max-width:100%;height:auto;aspect-ratio:640/570}
 (()=>{
 const $=id=>document.getElementById(id),g=9.80665,ids=['ax','ay','freq','duration','zeta','mu','tune'];let running=false,t=0,last=0,raf=0,data=[],maxX=0,maxY=0,maxRel=0,settleTimer=0,settledAt=null,autoResetTimer=null,compareTimer=null,runFinished=false;
 const S=()=>({...Object.fromEntries(ids.map(id=>[id,+$(id).value])),after:120});
-function sync(){let s=S();$('axOut').textContent=s.ax.toFixed(2)+' g';$('ayOut').textContent=s.ay.toFixed(2)+' g';$('freqOut').textContent=s.freq.toFixed(2)+' Hz';$('durationOut').textContent=s.duration+' s';$('zetaOut').textContent=s.zeta.toFixed(2);$('zetaState').textContent=s.zeta===0?'無阻尼':(s.zeta<1?'欠阻尼':(s.zeta===1?'臨界阻尼':'過阻尼'));$('muOut').textContent=(s.mu*100).toFixed(1)+'%';$('tuneOut').textContent=s.tune.toFixed(2)}
+function sync(){let s=S();$('diagF1').textContent='0.80 Hz';$('diagF2').textContent=(0.80*s.tune).toFixed(2)+' Hz';$('diagZeta').textContent=s.zeta.toFixed(2);$('axOut').textContent=s.ax.toFixed(2)+' g';$('ayOut').textContent=s.ay.toFixed(2)+' g';$('freqOut').textContent=s.freq.toFixed(2)+' Hz';$('durationOut').textContent=s.duration+' s';$('zetaOut').textContent=s.zeta.toFixed(2);$('zetaState').textContent=s.zeta===0?'無阻尼':(s.zeta<1?'欠阻尼':(s.zeta===1?'臨界阻尼':'過阻尼'));$('muOut').textContent=(s.mu*100).toFixed(1)+'%';$('tuneOut').textContent=s.tune.toFixed(2)}
 function scheduleComparison(){if(compareTimer)clearTimeout(compareTimer);compareTimer=setTimeout(()=>{compareTimer=null;safeBuildComparison()},180)}
 ids.forEach(id=>$(id).oninput=()=>{sync();if(!running){draw();scheduleComparison()}});
 
