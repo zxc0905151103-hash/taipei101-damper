@@ -74,17 +74,17 @@ canvas{max-width:100%;height:auto;aspect-ratio:640/570}
 </main>
 <script>
 (()=>{
-const $=id=>document.getElementById(id),g=9.80665,ids=['ax','ay','freq','duration','zeta','mu','tune'];let running=false,t=0,last=0,raf=0,data=[],maxX=0,maxY=0,maxRel=0,settleTimer=0,settledAt=null,autoResetTimer=null,runFinished=false;
+const $=id=>document.getElementById(id),g=9.80665,ids=['ax','ay','freq','duration','zeta','mu','tune'];let running=false,t=0,last=0,raf=0,data=[],maxX=0,maxY=0,maxRel=0,settleTimer=0,settledAt=null,autoResetTimer=null,compareTimer=null,runFinished=false;
 const S=()=>({...Object.fromEntries(ids.map(id=>[id,+$(id).value])),after:120});
 function sync(){let s=S();$('axOut').textContent=s.ax.toFixed(2)+' g';$('ayOut').textContent=s.ay.toFixed(2)+' g';$('freqOut').textContent=s.freq.toFixed(2)+' Hz';$('durationOut').textContent=s.duration+' s';$('zetaOut').textContent=s.zeta.toFixed(2);$('zetaState').textContent=s.zeta===0?'無阻尼':(s.zeta<1?'欠阻尼':(s.zeta===1?'臨界阻尼':'過阻尼'));$('muOut').textContent=(s.mu*100).toFixed(1)+'%';$('tuneOut').textContent=s.tune.toFixed(2)}
-ids.forEach(id=>$(id).oninput=()=>{sync();if(!running){buildComparison();draw()}});
+function scheduleComparison(){if(compareTimer)clearTimeout(compareTimer);compareTimer=setTimeout(()=>{compareTimer=null;safeBuildComparison()},180)}
+ids.forEach(id=>$(id).oninput=()=>{sync();if(!running){draw();scheduleComparison()}});
 
 function ground(tt,axis,s){let dir=$('direction').value;if(axis!==dir||tt>s.duration)return 0;let A=(axis==='x'?s.ax:s.ay)*g,f=s.freq*(axis==='y'?1.18:1);if($('wave').value==='sine')return A*Math.sin(2*Math.PI*f*tt);let env=(1-Math.exp(-tt*2.3))*Math.exp(-Math.max(0,tt-3.5)/(s.duration*.42)),ph=axis==='x'?0:.72;return A*env*(.62*Math.sin(2*Math.PI*f*tt+ph)+.25*Math.sin(2*Math.PI*f*1.73*tt+1.2)+.13*Math.sin(2*Math.PI*f*.47*tt+.4))}
 // Laplace-domain transfer-function solver.
-// Each transfer function is decomposed into simple poles:
-// H(s)=sum(Rk/(s-pk)); inverse Laplace gives h(t)=sum(Rk exp(pk*t)).
-// Convolution with piecewise-constant sampled ground acceleration is
-// evaluated recursively, without integrating the original ODE by RK4.
+// H(s)=C(sI-A)^(-1)B and h(t)=C exp(A t)B.
+// The augmented matrix exponential applies the zero-order-hold convolution update
+// for each sampled ground-acceleration interval, including repeated/near-repeated poles.
 const C={
  add:(a,b)=>[a[0]+b[0],a[1]+b[1]],
  sub:(a,b)=>[a[0]-b[0],a[1]-b[1]],
@@ -172,14 +172,6 @@ function makeModalTransfer(num,den){
   state=next;lastInput=input;
  },output};
 }
-function makeCriticalTransfer(w){
- let z1=0,z2=0;
- return {advance(dt,input){
-  const e=Math.exp(-w*dt),old=z1;
-  z1=e*z1+(1-e)*input/w;
-  z2=e*z2+dt*e*old+input*(1-e*(1+w*dt))/(w*w);
- },output(){return{x:-z2,v:w*z2-z1}}};
-}
 function P(s,zeta=s.zeta){
  const m1=1,w1=2*Math.PI*.8,k1=m1*w1*w1,c1=2*zeta*m1*w1;
  const m2=s.mu,w2=w1*s.tune,k2=m2*w2*w2,c2=2*.12*m2*w2;
@@ -229,84 +221,44 @@ function grid(ctx,w,h){
  ctx.restore();
 }
 function drawBuilding(){
- let c=$('building'),ctx=c.getContext('2d'),w=c.width,h=c.height;
- // Clear the previous animation frame before redrawing the tower.
- ctx.clearRect(0,0,w,h);
- grid(ctx,w,h);
- const cx=w/2,groundY=h-55;
- // The building sways as one frame; the damper mass moves relative to it.
- const buildingPx=Math.max(-45,Math.min(45,q.x*160));
- const relRaw=(q.u-q.x)*95;
- // Pendulum geometry: constant cable length, no artificial edge clamp.
- // Convert relative horizontal displacement to a swing angle. The bob follows
- // a circular arc; it does not slide horizontally or stop at a visual boundary.
- const cableLength=145;
- const theta=Math.atan2(relRaw,cableLength);
- const relPx=cableLength*Math.sin(theta);
- const drop=cableLength*Math.cos(theta);
- const anchorY=92,attachmentY=anchorY+drop,bobR=34,bobY=attachmentY+bobR;
- ctx.save();
- ctx.translate(buildingPx,0);
-
- // Main tower bay and floor diaphragms.
- ctx.fillStyle='rgba(22,59,87,.14)';
- ctx.strokeStyle='#52d6e8';ctx.lineWidth=4;
- ctx.beginPath();
- ctx.moveTo(cx-150,groundY);ctx.lineTo(cx-124,72);
- ctx.lineTo(cx+124,72);ctx.lineTo(cx+150,groundY);ctx.closePath();
- ctx.fill();ctx.stroke();
- for(let i=0;i<8;i++){
-   const y=groundY-i*56;
-   const half=150-(groundY-y)*26/(groundY-72);
-   ctx.strokeStyle='#52d6e8';ctx.lineWidth=3;
-   ctx.beginPath();ctx.moveTo(cx-half+8,y);ctx.lineTo(cx+half-8,y);ctx.stroke();
+ const c=$('building'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ ctx.clearRect(0,0,w,h);grid(ctx,w,h);
+ const cx=w/2,groundY=h-55,roofY=66;
+ const sway=Math.max(-42,Math.min(42,q.x*150));
+ const cableLength=145,bobR=34,anchorY=94;
+ const rel=Math.max(-cableLength*.82,Math.min(cableLength*.82,(q.u-q.x)*95));
+ const theta=Math.asin(rel/cableLength),bobX=cx+cableLength*Math.sin(theta);
+ const attachmentY=anchorY+cableLength*Math.cos(theta),bobY=attachmentY+bobR;
+ ctx.save();ctx.translate(sway,0);
+ // Eight stepped modules evoke Taipei 101. The tower is one rigid body;
+ // dynamic displacement translates the complete silhouette without warping it.
+ const levels=8,moduleH=(groundY-roofY)/levels;
+ const widths=[154,145,136,127,118,109,99,88,78];
+ ctx.fillStyle='rgba(22,59,87,.82)';ctx.strokeStyle='#52d6e8';ctx.lineWidth=4;
+ for(let i=0;i<levels;i++){
+  const y0=groundY-i*moduleH,y1=groundY-(i+1)*moduleH,a=widths[i],b=widths[i+1];
+  ctx.beginPath();ctx.moveTo(cx-a,y0);ctx.lineTo(cx-a,y1+7);ctx.lineTo(cx-b,y1);ctx.lineTo(cx+b,y1);ctx.lineTo(cx+a,y1+7);ctx.lineTo(cx+a,y0);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(82,214,232,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx-a+7,y0-3);ctx.lineTo(cx+a-7,y0-3);ctx.stroke();
  }
-
- // Overhead suspension girder fixed to the building roof structure.
- ctx.strokeStyle='#a9bad0';ctx.lineWidth=9;
- ctx.beginPath();ctx.moveTo(cx-140,anchorY);ctx.lineTo(cx+140,anchorY);ctx.stroke();
- ctx.strokeStyle='#52d6e8';ctx.lineWidth=3;
- ctx.beginPath();ctx.moveTo(cx-140,anchorY+7);ctx.lineTo(cx+140,anchorY+7);ctx.stroke();
-
- // Paired lines represent the multiple steel suspension cables in this 2-D view.
- // Their length stays constant; the ball therefore follows a pendulum arc.
- const bobX=cx+relPx;
- ctx.strokeStyle='#d6e0ed';ctx.lineWidth=5;ctx.lineCap='round';
- for(const offset of [-14,14]){
-   ctx.beginPath();
-   ctx.moveTo(cx+offset,anchorY+5);
-   ctx.lineTo(bobX+offset,attachmentY);
-   ctx.stroke();
- }
+ ctx.strokeStyle='rgba(123,224,238,.72)';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(cx-24,groundY);ctx.lineTo(cx-24,roofY);ctx.moveTo(cx+24,groundY);ctx.lineTo(cx+24,roofY);ctx.stroke();
+ for(let i=0;i<levels;i++){const y0=groundY-i*moduleH,y1=groundY-(i+1)*moduleH,a=widths[i],b=widths[i+1];ctx.beginPath();ctx.moveTo(cx-a+8,y0-5);ctx.lineTo(cx+b-8,y1+8);ctx.moveTo(cx+a-8,y0-5);ctx.lineTo(cx-b+8,y1+8);ctx.stroke()}
+ ctx.fillStyle='#52d6e8';ctx.fillRect(cx-12,roofY-35,24,35);
+ ctx.strokeStyle='#d6e0ed';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(cx-112,anchorY);ctx.lineTo(cx+112,anchorY);ctx.stroke();
+ ctx.strokeStyle='#52d6e8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx-112,anchorY+7);ctx.lineTo(cx+112,anchorY+7);ctx.stroke();
+ // Fixed-length paired cables; the bob follows a circular arc.
+ ctx.strokeStyle='#e0e8f2';ctx.lineWidth=5;ctx.lineCap='round';
+ for(const offset of [-13,13]){ctx.beginPath();ctx.moveTo(cx+offset,anchorY+6);ctx.lineTo(bobX+offset,attachmentY);ctx.stroke()}
  ctx.lineCap='butt';
-
- // Sphere / mass block.
  const grad=ctx.createRadialGradient(bobX-12,bobY-14,5,bobX,bobY,bobR+5);
- grad.addColorStop(0,'#ffe69a');grad.addColorStop(1,'#d49b2f');
- ctx.fillStyle=grad;ctx.strokeStyle='#f3c969';ctx.lineWidth=3;
+ grad.addColorStop(0,'#ffe69a');grad.addColorStop(1,'#d49b2f');ctx.fillStyle=grad;ctx.strokeStyle='#f3c969';ctx.lineWidth=3;
  ctx.beginPath();ctx.arc(bobX,bobY,bobR,0,Math.PI*2);ctx.fill();ctx.stroke();
-
- // Simplified horizontal hydraulic viscous dampers beneath the mass.
- const damperY=bobY+bobR+24,frameL=cx-140,frameR=cx+140;
- ctx.lineCap='round';
- for(const side of [-1,1]){
-   const massEnd=bobX+side*27,frameEnd=side<0?frameL:frameR;
-   const mid=(massEnd+frameEnd)/2;
-   ctx.strokeStyle='#667b96';ctx.lineWidth=10;
-   ctx.beginPath();ctx.moveTo(frameEnd,damperY);ctx.lineTo(mid,damperY);ctx.stroke();
-   ctx.strokeStyle='#f3c969';ctx.lineWidth=4;
-   ctx.beginPath();ctx.moveTo(mid,damperY);ctx.lineTo(massEnd,damperY);ctx.stroke();
-   ctx.fillStyle='#9fb0c8';ctx.beginPath();ctx.arc(frameEnd,damperY,6,0,Math.PI*2);ctx.fill();
- }
+ const damperY=bobY+bobR+24;
+ for(const side of [-1,1]){const end=side<0?cx-112:cx+112,mass=bobX+side*27,mid=(end+mass)/2;ctx.strokeStyle='#667b96';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(end,damperY);ctx.lineTo(mid,damperY);ctx.stroke();ctx.strokeStyle='#f3c969';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(mid,damperY);ctx.lineTo(mass,damperY);ctx.stroke()}
  ctx.restore();
-
- // Fixed ground and motion labels.
- ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;
- ctx.beginPath();ctx.moveTo(35,groundY);ctx.lineTo(w-30,groundY);ctx.stroke();
- ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';
- ctx.fillText('地面輸入',40,groundY+28);
- ctx.fillText('懸吊鋼纜＋擺動球體（示意）',35,36);
-} 
+ ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(35,groundY);ctx.lineTo(w-30,groundY);ctx.stroke();
+ ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';ctx.fillText('台北 101 等效退縮結構（示意）',35,36);ctx.fillText('地面輸入',40,groundY+28);
+}
 function drawVertical(){let c=$('vertical'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);let dy=Math.max(-105,Math.min(105,q.y*700)),cx=w/2,gy=h-55;ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(35,gy+dy*.3);ctx.lineTo(w-30,gy+dy*.3);ctx.stroke();ctx.fillStyle='#183d36';ctx.strokeStyle='#79d6a3';ctx.lineWidth=4;ctx.fillRect(cx-55,gy-330+dy,110,330);ctx.strokeRect(cx-55,gy-330+dy,110,330);for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(cx-48,gy-35-i*43+dy);ctx.lineTo(cx+48,gy-35-i*43+dy);ctx.stroke()}ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';ctx.fillText('垂直等效位移',35,38)}
 function drawPlot(){let c=$('plot'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);let a=data.slice(-600);if(a.length<2)return;let mx=Math.max(.04,...a.map(d=>Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.u))))*1.15,x0=25,y0=h/2,ww=w-45,hh=h-45;ctx.strokeStyle='#536781';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(w-12,y0);ctx.stroke();for(let [key,color] of ($('direction').value==='x'?[['x','#52d6e8'],['u','#f3c969']]:[['y','#79d6a3']])){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();a.forEach((d,i)=>{let x=x0+i/(a.length-1)*ww,y=y0-d[key]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText('位移 (m)',30,20);ctx.fillText('時間 →',w-90,h-8)}
 
@@ -340,6 +292,7 @@ function drawCompare(){
  const colors=['#52d6e8','#f3c969','#f18b9c'];
  compareCurves.forEach((arr,j)=>{ctx.strokeStyle=colors[j];ctx.lineWidth=3;ctx.beginPath();arr.forEach((d,i)=>{const x=x0+d.t/duration*ww,y=y0-d[axis]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()});
  ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText(($('direction').value==='x'?'水平':'垂直')+'建築物位移 (m)',x0,20);ctx.fillText('0 s',x0,h-12);ctx.fillText(duration.toFixed(0)+' s',w-55,h-12);
+ const quakeX=x0+S().duration/duration*ww;ctx.save();ctx.setLineDash([9,7]);ctx.strokeStyle='#f3c969';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(quakeX,35);ctx.lineTo(quakeX,h-32);ctx.stroke();ctx.restore();ctx.fillStyle='#f3c969';ctx.fillText('地震結束',Math.min(quakeX+8,w-120),43);
 }
 
 function updateDirection(){
@@ -356,7 +309,8 @@ function updateDirection(){
 }
 function draw(){drawBuilding();drawVertical();drawPlot();drawCompare();$('timeM').textContent=t.toFixed(2)+' s';$('phaseM').textContent=runFinished?(settledAt===null?'尚未停止（達觀察上限）':'已停止，準備自動重置'):(t<S().duration?'地震輸入中':'震後自由衰減');$('afterElapsed').textContent=Math.max(0,t-S().duration).toFixed(2)+' s';$('maxDisp').textContent=($('direction').value==='x'?maxX:maxY).toFixed(3)+' m';$('maxDispLabel').textContent=$('direction').value==='x'?'水平最大位移':'垂直最大位移';$('rel').textContent=maxRel.toFixed(3)+' m'}
 function isSettled(s){
- const posTol=0.003, velTol=0.003;
+ // Hysteresis: enter below 0.003; once qualifying, remain until above 0.004.
+ const posTol=settleTimer>0?0.004:0.003,velTol=settleTimer>0?0.004:0.003;
  if($('direction').value==='x') return Math.abs(q.x)<posTol && Math.abs(q.u-q.x)<posTol && Math.abs(q.vx)<velTol && Math.abs(q.vu-q.vx)<velTol;
  return Math.abs(q.y)<posTol && Math.abs(q.vy)<velTol;
 }
@@ -381,7 +335,7 @@ function loop(now){
  if(t>=s.duration+s.after){finishRun(false);return;}
  draw();raf=requestAnimationFrame(loop);
 }
-$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;try{if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();activeModels=P(S());draw();running=true;last=performance.now();raf=requestAnimationFrame(loop);setTimeout(safeBuildComparison,0);}catch(err){running=false;showRuntimeError(err);}};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};
+$('direction').onchange=()=>{updateDirection();clear();draw();scheduleComparison()};$('start').onclick=()=>{if(running)return;try{if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();activeModels=P(S());draw();running=true;last=performance.now();raf=requestAnimationFrame(loop);setTimeout(safeBuildComparison,0);}catch(err){running=false;showRuntimeError(err);}};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};
 // Runtime diagnostics: show the actual browser exception on the page.
 function showRuntimeError(err){
  let box=document.getElementById('runtimeError');
@@ -390,7 +344,7 @@ function showRuntimeError(err){
   box.style.cssText='position:fixed;z-index:99999;left:10px;right:10px;bottom:10px;max-height:35vh;overflow:auto;background:#3b1018;color:#fff;border:2px solid #ff7185;border-radius:10px;padding:12px;font:13px/1.5 monospace;white-space:pre-wrap';
   document.body.appendChild(box);
  }
- box.textContent='模擬器 JavaScript 錯誤：\\n'+(err&&err.stack?err.stack:String(err));
+ box.textContent='模擬器 JavaScript 錯誤：\n'+(err&&err.stack?err.stack:String(err));
 }
 window.addEventListener('error',e=>showRuntimeError(e.error||e.message));
 window.addEventListener('unhandledrejection',e=>showRuntimeError(e.reason));
