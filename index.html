@@ -168,6 +168,15 @@ function step(h,s,models){
  maxX=Math.max(maxX,Math.abs(q.x));maxY=Math.max(maxY,Math.abs(q.y));maxRel=Math.max(maxRel,Math.abs(q.u-q.x));
  if(Math.floor(t*30)!==Math.floor((t-h)*30)){data.push({t,x:q.x,y:q.y,u:q.u});if(data.length>1500)data.shift()}
 }
+function grid(ctx,w,h){
+ ctx.save();
+ ctx.strokeStyle='rgba(130,155,185,.13)';
+ ctx.lineWidth=1;
+ const spacing=40;
+ for(let x=0;x<=w;x+=spacing){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+ for(let y=0;y<=h;y+=spacing){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+ ctx.restore();
+}
 function drawBuilding(){
  let c=$('building'),ctx=c.getContext('2d'),w=c.width,h=c.height;
  grid(ctx,w,h);
