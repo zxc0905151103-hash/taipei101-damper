@@ -305,7 +305,8 @@ function updateDirection(){
   :'<i class="dot" style="background:#79d6a3"></i>垂直建築位移';
  $('plot').parentElement.querySelector('h2').textContent=horizontal?'水平位移響應曲線':'垂直位移響應曲線';
 }
-function draw(){drawBuilding();drawVertical();drawPlot();drawCompare();$('timeM').textContent=t.toFixed(2)+' s';$('phaseM').textContent=runFinished?(settledAt===null?'尚未停止（達觀察上限）':'已停止，準備自動重置'):(t<S().duration?'地震輸入中':'震後自由衰減');$('afterElapsed').textContent=Math.max(0,t-S().duration).toFixed(2)+' s';$('maxDisp').textContent=($('direction').value==='x'?maxX:maxY).toFixed(3)+' m';$('maxDispLabel').textContent=$('direction').value==='x'?'水平最大位移':'垂直最大位移';$('rel').textContent=maxRel.toFixed(3)+' m';updateSafetyStatus()}\nfunction updateSafetyStatus(){
+function draw(){drawBuilding();drawVertical();drawPlot();drawCompare();$('timeM').textContent=t.toFixed(2)+' s';$('phaseM').textContent=runFinished?(settledAt===null?'尚未停止（達觀察上限）':'已停止，準備自動重置'):(t<S().duration?'地震輸入中':'震後自由衰減');$('afterElapsed').textContent=Math.max(0,t-S().duration).toFixed(2)+' s';$('maxDisp').textContent=($('direction').value==='x'?maxX:maxY).toFixed(3)+' m';$('maxDispLabel').textContent=$('direction').value==='x'?'水平最大位移':'垂直最大位移';$('rel').textContent=maxRel.toFixed(3)+' m';updateSafetyStatus()}
+function updateSafetyStatus(){
  const card=$('safetyMetric'),label=$('safetyM');
  card.classList.remove('warning','danger');
  if($('direction').value==='x' && maxX>=ROOF_DISPLACEMENT_ALERT){card.classList.add('danger');label.textContent='倒塌警戒：主結構位移超限';}
