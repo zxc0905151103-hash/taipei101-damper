@@ -328,7 +328,7 @@ function loop(now){
  if(t>=s.duration+s.after){finishRun(false);return;}
  draw();raf=requestAnimationFrame(loop);
 }
-$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();activeModels=P(S());buildComparison();drawCompare();running=true;last=performance.now();raf=requestAnimationFrame(loop)};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};
+$('direction').onchange=()=>{updateDirection();clear();buildComparison();draw()};$('start').onclick=()=>{if(running)return;try{if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();activeModels=P(S());draw();running=true;last=performance.now();raf=requestAnimationFrame(loop);setTimeout(safeBuildComparison,0);}catch(err){running=false;showRuntimeError(err);}};$('pause').onclick=()=>{running=false;cancelAnimationFrame(raf)};$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);if(autoResetTimer){clearTimeout(autoResetTimer);autoResetTimer=null;}clear();draw()};
 // Runtime diagnostics: show the actual browser exception on the page.
 function showRuntimeError(err){
  let box=document.getElementById('runtimeError');
