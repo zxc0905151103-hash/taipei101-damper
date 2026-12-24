@@ -179,6 +179,8 @@ function grid(ctx,w,h){
 }
 function drawBuilding(){
  let c=$('building'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ // Clear the previous animation frame before redrawing the tower.
+ ctx.clearRect(0,0,w,h);
  grid(ctx,w,h);
  const cx=w/2,groundY=h-55;
  // The building sways as one frame; the damper mass moves relative to it.
@@ -254,8 +256,8 @@ function drawBuilding(){
  ctx.fillText('地面輸入',40,groundY+28);
  ctx.fillText('懸吊鋼纜＋擺動球體（示意）',35,36);
 } 
-function drawVertical(){let c=$('vertical'),ctx=c.getContext('2d'),w=c.width,h=c.height;grid(ctx,w,h);let dy=Math.max(-105,Math.min(105,q.y*700)),cx=w/2,gy=h-55;ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(35,gy+dy*.3);ctx.lineTo(w-30,gy+dy*.3);ctx.stroke();ctx.fillStyle='#183d36';ctx.strokeStyle='#79d6a3';ctx.lineWidth=4;ctx.fillRect(cx-55,gy-330+dy,110,330);ctx.strokeRect(cx-55,gy-330+dy,110,330);for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(cx-48,gy-35-i*43+dy);ctx.lineTo(cx+48,gy-35-i*43+dy);ctx.stroke()}ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';ctx.fillText('垂直等效位移',35,38)}
-function drawPlot(){let c=$('plot'),ctx=c.getContext('2d'),w=c.width,h=c.height;grid(ctx,w,h);let a=data.slice(-600);if(a.length<2)return;let mx=Math.max(.04,...a.map(d=>Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.u))))*1.15,x0=25,y0=h/2,ww=w-45,hh=h-45;ctx.strokeStyle='#536781';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(w-12,y0);ctx.stroke();for(let [key,color] of ($('direction').value==='x'?[['x','#52d6e8'],['u','#f3c969']]:[['y','#79d6a3']])){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();a.forEach((d,i)=>{let x=x0+i/(a.length-1)*ww,y=y0-d[key]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText('位移 (m)',30,20);ctx.fillText('時間 →',w-90,h-8)}
+function drawVertical(){let c=$('vertical'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);let dy=Math.max(-105,Math.min(105,q.y*700)),cx=w/2,gy=h-55;ctx.strokeStyle='#f18b9c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(35,gy+dy*.3);ctx.lineTo(w-30,gy+dy*.3);ctx.stroke();ctx.fillStyle='#183d36';ctx.strokeStyle='#79d6a3';ctx.lineWidth=4;ctx.fillRect(cx-55,gy-330+dy,110,330);ctx.strokeRect(cx-55,gy-330+dy,110,330);for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(cx-48,gy-35-i*43+dy);ctx.lineTo(cx+48,gy-35-i*43+dy);ctx.stroke()}ctx.fillStyle='#a9bad0';ctx.font='17px sans-serif';ctx.fillText('垂直等效位移',35,38)}
+function drawPlot(){let c=$('plot'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);let a=data.slice(-600);if(a.length<2)return;let mx=Math.max(.04,...a.map(d=>Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.u))))*1.15,x0=25,y0=h/2,ww=w-45,hh=h-45;ctx.strokeStyle='#536781';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(w-12,y0);ctx.stroke();for(let [key,color] of ($('direction').value==='x'?[['x','#52d6e8'],['u','#f3c969']]:[['y','#79d6a3']])){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();a.forEach((d,i)=>{let x=x0+i/(a.length-1)*ww,y=y0-d[key]/mx*(hh/2);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}ctx.fillStyle='#9fb0c8';ctx.font='14px sans-serif';ctx.fillText('位移 (m)',30,20);ctx.fillText('時間 →',w-90,h-8)}
 
 let compareCurves=[];
 function buildComparison(){
@@ -279,7 +281,7 @@ function buildComparison(){
  compareCurves=curves;
 }
 function drawCompare(){
- const c=$('compare');if(!c)return;const ctx=c.getContext('2d'),w=c.width,h=c.height;grid(ctx,w,h);
+ const c=$('compare');if(!c)return;const ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);grid(ctx,w,h);
  if(!compareCurves.length)return;
  const axis=$('direction').value==='x'?'x':'y';const all=compareCurves.flat(),mx=Math.max(.015,...all.map(d=>Math.abs(d[axis])))*1.12;
  const x0=42,y0=h/2,ww=w-62,hh=h-65,duration=S().duration+S().after;
